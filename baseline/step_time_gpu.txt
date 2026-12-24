@@ -1,0 +1,6 @@
+cpu 2 threads, N = 30 53.0 ms per step
+cpu 2 threads, N = 140 144.6 ms per step
+cpu 4 threads, N = 30 51.9 ms per step
+cpu 4 threads, N = 140 155.2 ms per step
+cuda 4 threads, N = 30 451.5 ms per step
+cuda 4 threads, N = 140 704.1 ms per step
