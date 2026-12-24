@@ -1,0 +1,3 @@
+T=140.0 mu0=45.0 c/k_T=0.0417 fit T=136.59+-1.93 mu0=45.38+-0.31 chi2=0.74 iterations=4 solves=488 time=5.1s peak density 29.4/um, excited states 4.3/um | without noise 1.7e-13 -8.5e-14 | scaled errors mean [-0.4   0.31] rms [1.07 0.96]
+T=75.0 mu0=60.0 c/k_T=0.0570 fit T=75.62+-4.00 mu0=60.29+-0.28 chi2=1.04 iterations=6 solves=732 time=7.4s peak density 37.8/um, excited states 1.2/um | without noise 1.6e-07 1.6e-08 | scaled errors mean [-0.27  0.41] rms [0.81 0.95]
+T=300.0 mu0=-30.0 c/k_T=0.0285 fit T=298.66+-1.99 mu0=-28.17+-2.62 chi2=1.12 iterations=4 solves=427 time=4.2s peak density 24.9/um, excited states 16.8/um | without noise -2.4e-06 5.8e-06 | scaled errors mean [-0.21  0.23] rms [1.11 1.08]

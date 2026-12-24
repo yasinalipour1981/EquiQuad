@@ -1,0 +1,7 @@
+bose mu=-1.0 c=0.01 gamma=0.0706 tau=49.8 value 0.1416358147 limit 0.1416240973 difference 8.3e-05 estimate 2.1e-13
+bose mu=-3.0 c=0.01 gamma=0.687 tau=4.72e+03 value 0.01455139185 limit 0.01455133389 difference 4.0e-06 estimate 1.4e-14
+fermi mu=5.0 c=100.0 gamma=141 tau=1.98 value 0.7114178908 limit 0.7114238463 difference -8.4e-06 estimate 9.5e-16
+fermi mu=50.0 c=100.0 gamma=41.8 tau=0.174 value 2.394407983 limit 2.395038774 difference -2.6e-04 estimate 2.1e-14
+luttinger mu=100.0 c=0.1 gamma=0.000199 tau=3.96e-06 value -2.918827381e-10 limit -2.918970779e-10 difference -4.9e-05 estimate 4.8e-11
+luttinger mu=100.0 c=1.0 gamma=0.0191 tau=0.000366 value -2.564163262e-07 limit -2.564262093e-07 difference -3.9e-05 estimate 7.7e-12
+luttinger mu=100.0 c=10.0 gamma=1.35 tau=0.0182 value -8.240730973e-05 limit -8.240598675e-05 difference 1.6e-05 estimate 7.0e-12

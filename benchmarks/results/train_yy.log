@@ -1,0 +1,6 @@
+ 156.7s round 0 members 181 misfit 9.77e-02 log10 relative residual on validation: median -14.00, 90% -9.20, worst -6.46
+ 190.7s round 1 members 212 misfit 1.06e-01 log10 relative residual on validation: median -14.00, 90% -9.61, worst -7.76
+ 220.6s round 2 members 234 misfit 1.02e-01 log10 relative residual on validation: median -14.00, 90% -9.42, worst -7.69
+ 250.3s round 3 members 266 misfit 9.85e-02 log10 relative residual on validation: median -14.00, 90% -9.62, worst -8.07
+ 282.0s round 4 members 301 misfit 1.06e-01 log10 relative residual on validation: median -14.00, 90% -9.93, worst -8.55
+ 310.9s round 5 members 321 misfit 1.03e-01 log10 relative residual on validation: median -14.00, 90% -9.94, worst -8.35

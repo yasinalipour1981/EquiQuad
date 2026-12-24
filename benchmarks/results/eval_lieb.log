@@ -1,0 +1,6 @@
+lieb N=36 none  relative estimate: median 1.1e+00, 90% 8.2e+00, worst 8.2e+00 at (1.59e-05,)
+lieb N=36 net   relative estimate: median 8.7e-08, 90% 5.5e-05, worst 1.6e-03 at (1.1e-06,)
+lieb N=54 none  relative estimate: median 1.7e-01, 90% 1.2e+01, worst 1.2e+01 at (5.85e-06,)
+lieb N=54 net   relative estimate: median 1.7e-10, 90% 9.6e-08, worst 5.3e-05 at (0.00923,)
+lieb N=81 none  relative estimate: median 1.3e-01, 90% 1.7e+01, worst 1.7e+01 at (3.51e-06,)
+lieb N=81 net   relative estimate: median 1.3e-10, 90% 1.2e-08, worst 3.9e-07 at (0.00923,)

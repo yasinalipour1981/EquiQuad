@@ -1,0 +1,6 @@
+yy N=36 none  relative estimate: median 1.0e-07, 90% 8.0e-02, worst 1.0e+00 at (15.8, 0.0101)
+yy N=36 net   relative estimate: median 5.5e-12, 90% 7.7e-07, worst 2.2e-04 at (86.4, 0.0151)
+yy N=54 none  relative estimate: median 2.0e-10, 90% 3.5e-02, worst 3.4e-01 at (5.13, 0.015)
+yy N=54 net   relative estimate: median 1.2e-14, 90% 3.6e-09, worst 1.3e-05 at (86.4, 0.0151)
+yy N=81 none  relative estimate: median 5.6e-14, 90% 1.1e-02, worst 2.3e-01 at (86.4, 0.0151)
+yy N=81 net   relative estimate: median 1.3e-14, 90% 4.5e-11, worst 5.2e-06 at (86.4, 0.0151)

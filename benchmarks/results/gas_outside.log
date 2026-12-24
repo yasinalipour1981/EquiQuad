@@ -1,0 +1,10 @@
+{'mu': 100.0, 'c': 0.01, 'first': 0.0048, 'final': 2.5e-08, 'trained': True, 'N': 121, 'time': 23.0}
+{'mu': 150.0, 'c': 0.01, 'first': 0.027, 'final': 9.2e-06, 'trained': True, 'N': 121, 'time': 16.0}
+{'mu': 300.0, 'c': 0.01, 'first': 0.071, 'final': 0.0067, 'trained': True, 'N': 121, 'time': 34.0}
+{'mu': 100.0, 'c': 0.005, 'first': 0.025, 'final': 0.0013, 'trained': True, 'N': 121, 'time': 26.0}
+{'mu': 100.0, 'c': 0.002, 'first': 0.082, 'final': 0.036, 'trained': True, 'N': 81, 'time': 25.0}
+{'mu': 20.0, 'c': 0.002, 'first': 1.5, 'final': 5.2e-05, 'trained': True, 'N': 121, 'time': 11.0}
+{'mu': 1.0, 'c': 0.001, 'first': 0.13, 'final': 3.5e-08, 'trained': True, 'N': 121, 'time': 24.0}
+{'mu': 300.0, 'c': 1.0, 'first': 7.7e-07, 'final': 4.8e-08, 'trained': False, 'N': 121, 'time': 0.28}
+{'mu': 1000.0, 'c': 1.0, 'first': 2.3e-05, 'final': 2.4e-08, 'trained': True, 'N': 121, 'time': 25.0}
+{'mu': 20.0, 'c': 1000.0, 'first': 1.5e-12, 'final': 1.5e-12, 'trained': False, 'N': 54, 'time': 0.042}

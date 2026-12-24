@@ -1,0 +1,13 @@
+EX1 kap=1 |dk|=2.7e-15 err=2.2e-16 t=13.3ms newton=3
+EX1 kap=2 |dk|=4.4e-15 err=9.6e-16 t=9.1ms newton=2
+EX1 kap=3 |dk|=1.9e-14 err=3.4e-15 t=9.0ms newton=2
+EX1 kap=4 |dk|=1.3e-14 err=9.8e-16 t=13.9ms newton=3
+EX1 kap=5 |dk|=1.6e-14 err=1.6e-15 t=13.3ms newton=3
+EX2 kap=1 |dk|=1.3e-15 err=2.5e-16 t=22.3ms newton=5
+EX2 kap=2 |dk|=8.9e-16 err=2.5e-16 t=23.0ms newton=5
+EX2 kap=3 |dk|=1.8e-15 err=3.6e-16 t=23.1ms newton=5
+EX2 kap=4 |dk|=2.7e-15 err=5.5e-16 t=23.0ms newton=5
+EX2 kap=5 |dk|=2.7e-15 err=6.7e-16 t=22.8ms newton=5
+EX3 published data: m=5, misfit=0.07872, noise=0.08125, err_u=0.0145, pinnies=0.03002, err_kappa=0.1232, err_kappa1=0.01184, sigma=0.08392, newton=5, time=0.2768, time_fit=0.04921
+EX3 random data: median errors of u, kappa, and kappa on [1, 4]: 0.0285 0.2132 0.0454; 90% below 0.0437 0.4287 0.0862; terms [ 0  0  0  2 67 25  5  1]; failed fits 18
+EX3 exact data: err_u 2.0e-09 err_kappa 7.8e-08
