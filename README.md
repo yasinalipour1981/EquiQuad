@@ -118,7 +118,7 @@ equation and is used for optimal control and for inverse problems, without train
     cd benchmarks
     python make_tables.py                   # rows of the tables from the stored results, written to benchmarks/output
     python figures.py; python fig_schematic.py
-    python run_all.py --force               # computes all results again, about 35 min on a desktop processor
+    python run_all.py --force               # computes all results again, about 40 min on a desktop processor
 
 The package contains the stored results of all steps in `results/`. `run_all.py` marks every finished step there, so an interrupted run
 continues where it stopped when it is started without `--force`. `python run_all.py --force lieb slab` repeats single steps. The names
@@ -129,7 +129,7 @@ of the steps are listed in the file. Computing times in the stored results depen
 * `benchmarks/classical.py` contains the solvers used for comparison and for references: product integration for the Lieb equation, bisected
   Gauss panels for the steep front, and a uniform grid with FFT for the Yang-Yang equation. They do not use the package.
 * `benchmarks/run_validate.py` compares the results with these solvers: errors of the state against the estimate, the Lieb equation at fixed
-  kernel width, the optimality conditions of the control problems, and 1000 random states of the Bose gas.
+  kernel width, the first-order and second-order optimality conditions of the control problems, and 1000 random states of the Bose gas.
 
 ### Conditioning networks
 

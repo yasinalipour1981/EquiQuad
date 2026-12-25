@@ -54,11 +54,11 @@ pub = dict(ID2=1.94e-4, S1=1.53e-4, S4=6.33e-5, M2=7.61e-4, M3=5.08e-3, M4=6.18e
 L = ['# Equations solved in an adapted form', '', 'Nine of the 42 equations in Appendix B of Comput. Phys. Commun. 327 (2026) 110255 do not have the printed solution in their printed form.',
      'The form solved here has it. The table gives the largest residual of the printed solution in both forms (`check_adapted.py`, Gauss quadrature without the package).',
      'The released code of the reference (`examples/usage.ipynb`, commit 4800718) contains two of the nine equations, and both in the form used here.',
-     'The last two columns are relative L2 errors of PINNIES: the published value, and the smallest one of three runs of the released package on the form used here (`baseline/run_adapted.py`).', '',
-     '| Name | Place | Printed form | Form solved | Difference | Released code | Residual, printed | Residual, solved | PINNIES, published | PINNIES, rerun |', '|---|---|---|---|---|---|---|---|---|---|']
+     'The last three columns are relative L2 errors of PINNIES: the published value, and the median and the smallest one of three runs of the released package on the form used here (`baseline/run_adapted.py`). They are the numbers of Table 3 of the paper.', '',
+     '| Name | Place | Printed form | Form solved | Difference | Released code | Residual, printed | Residual, solved | PINNIES, published | PINNIES, median of the reruns | PINNIES, best rerun |', '|---|---|---|---|---|---|---|---|---|---|---|']
 for q in R:
-    q['published'], q['rerun'] = pub[q['id']], min((v['err'] for v in runs.get(q['id'], [])), default=None)
-    L.append(f"| {q['id']} | {q['table']} | `{q['printed']}` | `{q['used']}` | {q['change']} | {q['code']} | {q['printed_residual']:.1e} | {q['used_residual']:.0e} | {q['published']:.1e} | {'' if q['rerun'] is None else format(q['rerun'], '.1e')} |")
+    E = sorted(v['err'] for v in runs.get(q['id'], [])); q['published'], q['rerun'], q['median'] = pub[q['id']], E[0] if E else None, E[len(E) // 2] if E else None
+    L.append(f"| {q['id']} | {q['table']} | `{q['printed']}` | `{q['used']}` | {q['change']} | {q['code']} | {q['printed_residual']:.1e} | {q['used_residual']:.0e} | {q['published']:.1e} | {'' if q['median'] is None else '%.1e' % q['median']} | {'' if q['rerun'] is None else format(q['rerun'], '.1e')} |")
     print(q['id'], 'printed %.2e' % q['printed_residual'], 'used %.1e' % q['used_residual'], 'published', q['published'], 'rerun', q['rerun'])
 (HERE / 'ADAPTED.md').write_text('\n'.join(L) + '\n', encoding='utf-8')
 (HERE / 'results' / 'adapted.json').write_text(json.dumps(R))

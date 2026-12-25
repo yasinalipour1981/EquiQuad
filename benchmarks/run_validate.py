@@ -3,7 +3,7 @@
 classical   computing times of the solvers in classical.py for the Lieb equation, the steep front, and the Yang-Yang equation
 states      relative maximum-norm error of the state against the error estimate, for all problems with a known or independent solution
 lieb        errors at fixed kernel width, error of the state, and source nodes against the integral of the kernel in closed form
-control     residual of the dynamics on fresh nodes and inertia of the optimality system for the control problems
+control     residual of the dynamics on fresh nodes and second-order conditions for the control problems
 gas         random states of the Bose gas that are not in the training set, against the uniform grid with FFT
 parallel    times of EquiQuad under the conditions of the PINNIES runs: two threads, four processes at once"""
 import json, math, os, sys, time
@@ -130,17 +130,12 @@ def job_lieb():
         f = RES / 'lieb_check.json'; save('lieb_check', (json.loads(f.read_text()) if f.exists() else {}) | out)
 
 
-def delay_reference(n=4001):
-    """Fourth control problem by its optimality conditions, a linear boundary value problem solved with matrix exponentials."""
-    from scipy.linalg import expm
-    # y = (x1, x2, p1, p2, 1): x1' = 1 - p1, x2' = x1 - p2, p1' = -x1 - p2, p2' = -x2;  x1(0) = 1, x2(0) = x1(1), p1(1) = p2(0), p2(1) = 0
-    A = np.array([[0, 0, -1, 0, 1], [1, 0, 0, -1, 0], [-1, 0, 0, -1, 0], [0, -1, 0, 0, 0], [0, 0, 0, 0, 0]], float); E = expm(A); I = np.eye(5)
-    B = np.array([I[0], I[1] - E[0], E[2] - I[3], E[3], I[4]]); y0 = np.linalg.solve(B, [1, 0, 0, 0, 1])
-    t, w = np.polynomial.legendre.leggauss(40); Y = np.array([expm(A * (s + 1) / 2) @ y0 for s in t]); return float(w / 4 @ (Y[:, :4] ** 2).sum(1)), lambda s: expm(A * s) @ y0
-
-
 def job_control():
-    """Residual of the dynamics on fresh nodes and inertia of the matrix of second derivatives of the Lagrangian."""
+    """Residual of the dynamics on fresh nodes and second-order conditions of the discrete problems.
+
+    primal: nodal values of the highest derivatives of the states and of the controls, and unknown numbers. The Hessian of the Lagrangian with
+    respect to them is projected onto the null space of the Jacobian of the constraints. The inertia of the whole matrix is a second test:
+    with as many positive eigenvalues as primal variables and as many negative ones as constraints both conditions hold."""
     torch.set_num_threads(4); out = {}
     for name in ('C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7'):
         p = P[name]; d = len(p['dom']); net = p['build'](**({'N': 8} if d > 1 else {})).run(1e-11); M = net.fine()
@@ -149,12 +144,17 @@ def job_control():
         res = max(float(e.n.abs().max()) for e in eqs) / float(v[:net.ny].abs().max())
         op = net._op(net.theta); H = torch.func.hessian(lambda a: net._lagrangian(op, a, net.N))(net.state)
         W = net._weights(op).reshape(-1); D = torch.cat([W.repeat(net.nf), torch.ones(net.nz, dtype=DT)]) ** -0.5
-        ev = torch.linalg.eigvalsh(D[:, None] * (H + H.T) / 2 * D); n = len(W); pos, neg = int((ev > 0).sum()), int((ev < 0).sum())
-        out[name] = dict(residual=res, primal=net.ny * n + net.ns, constraints=net.nc * n + net.nm, positive=pos, negative=neg, smallest=float(ev.abs().min()), J=net.objective(), estimate=net.report()['estimate'])
+        H = D[:, None] * (H + H.T) / 2 * D; ev = torch.linalg.eigvalsh(H); n = len(W); pos, neg = int((ev > 0).sum()), int((ev < 0).sum())
+        a = torch.zeros(len(D), dtype=torch.bool); a[:net.ny * n] = True; a[net.nf * n:net.nf * n + net.ns] = True      # primal variables
+        A = H[~a][:, a]; assert float(H[~a][:, ~a].abs().max()) == 0; _, sv, Vh = torch.linalg.svd(A); Z = Vh[len(sv):].T
+        red = torch.linalg.eigvalsh(Z.T @ H[a][:, a] @ Z)                                                               # Hessian on the null space
+        out[name] = dict(residual=res, primal=net.ny * n + net.ns, constraints=net.nc * n + net.nm, rank=int((sv > 1e-10 * sv[0]).sum()), jacobian=[float(sv[-1]), float(sv[0])], reduced=[float(red[0]), float(red[-1])], positive=pos, negative=neg, smallest=float(ev.abs().min()), J=net.objective(), estimate=net.report()['estimate'])
         print(name, out[name], flush=True)
-    J, f = delay_reference(); net = P['C4']['build']().run(1e-11); s = torch.linspace(0, 1, 101, dtype=DT); y = net(s); Y = np.array([f(float(a)) for a in s])
+    J, f = cl.delay_reference(); net = P['C4']['build']().run(1e-11); s = torch.linspace(0, 1, 101, dtype=DT); y = net(s); Y = np.array([f(float(a)) for a in s])
     ex = np.stack([1 - Y[:, 2], Y[:, 0] - Y[:, 3], -Y[:, 2], -Y[:, 3]]); out['C4'].update(J_ref=J, err=float(np.abs(y[:4].numpy() - ex).max() / np.abs(ex).max()))
-    print('delay problem: cost', out['C4']['J'], 'reference', J, 'state error', out['C4']['err']); save('control_check', out)
+    s = torch.linspace(0, 1, 1001, dtype=DT); y = [a.numpy() for a in net(s, fun=P['C4']['out'])]; Y = np.array([f(float(a)) for a in s]).T      # relative L2 errors
+    r = lambda a, b: float(np.linalg.norm(np.concatenate(a) - np.concatenate(b)) / np.linalg.norm(b)); out['C4']['l2'] = [r(y[:2], -Y[2:4]), r(y[2:], Y[:2])]
+    print('delay problem: cost', out['C4']['J'], 'reference', J, 'state error', out['C4']['err'], 'relative L2 errors of control and state', out['C4']['l2']); save('control_check', out)
 
 
 def _gas(a):

@@ -2,11 +2,13 @@
 
 lieb_product    Lieb equation, product integration with closed moments of the Lorentzian on Gauss panels, bisected where the solution needs it
 yangyang_fft    Yang-Yang equation, trapezoidal rule on a uniform grid, FFT convolution, Newton iteration with conjugate gradients
-front_panels    equation (17) of the paper, composite Gauss rule on bisected panels"""
+front_panels    equation (17) of the paper, composite Gauss rule on bisected panels
+delay_reference  control problem with delay, optimality conditions as a linear boundary value problem, matrix exponentials"""
 import math
 import numpy as np
 from numpy.polynomial.legendre import leggauss, legvander
 from scipy.fft import irfft, next_fast_len, rfft
+from scipy.linalg import expm
 pi = math.pi
 
 
@@ -107,3 +109,11 @@ def front_panels(k, tol=1e-10, p=16):
         new, more = bisect(edges, u, p, tol)
         if not more or n > 60: return dict(x=x, u=u, edges=edges, solves=n)
         edges = new
+
+
+def delay_reference():
+    """Fourth control problem by its optimality conditions, a linear boundary value problem solved with matrix exponentials."""
+    # y = (x1, x2, p1, p2, 1): x1' = 1 - p1, x2' = x1 - p2, p1' = -x1 - p2, p2' = -x2;  x1(0) = 1, x2(0) = x1(1), p1(1) = p2(0), p2(1) = 0
+    A = np.array([[0, 0, -1, 0, 1], [1, 0, 0, -1, 0], [-1, 0, 0, -1, 0], [0, -1, 0, 0, 0], [0, 0, 0, 0, 0]], float); E = expm(A); I = np.eye(5)
+    B = np.array([I[0], I[1] - E[0], E[2] - I[3], E[3], I[4]]); y0 = np.linalg.solve(B, [1, 0, 0, 0, 1])
+    t, w = leggauss(40); Y = np.array([expm(A * (s + 1) / 2) @ y0 for s in t]); return float(w / 4 @ (Y[:, :4] ** 2).sum(1)), lambda s: expm(A * s) @ y0
