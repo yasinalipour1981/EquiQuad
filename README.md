@@ -111,7 +111,7 @@ equation and is used for optimal control and for inverse problems, without train
     python -m unittest discover tests       # about 15 s
     python tests/check_propositions.py      # bounds and rates of the three propositions
     python tests/check_slab.py              # Galerkin method for the critical slab
-    python tests/check_population.py 0.5    # product trapezoidal rule for the fractional population model
+    python tests/check_population.py        # collocation in powers of sqrt(x) for the fractional population model
 
 ## Results of the paper
 
@@ -129,7 +129,10 @@ of the steps are listed in the file. Computing times in the stored results depen
 * `benchmarks/classical.py` contains the solvers used for comparison and for references: product integration for the Lieb equation, bisected
   Gauss panels for the steep front, and a uniform grid with FFT for the Yang-Yang equation. They do not use the package.
 * `benchmarks/run_validate.py` compares the results with these solvers: errors of the state against the estimate, the Lieb equation at fixed
-  kernel width, the first-order and second-order optimality conditions of the control problems, and 1000 random states of the Bose gas.
+  kernel width, the optimality conditions and the convexity of the control problems, and 1000 random states of the Bose gas.
+* `results/gas_fit.json` contains, for each of the three density profiles, all 5000 fits to noise samples (`scaled`: deviations of temperature
+  and chemical potential in units of their standard errors), the covariance `cov`, and the share of samples whose 95% region contains the
+  exact values (`share`).
 
 ### Conditioning networks
 

@@ -1,31 +1,50 @@
-"""Independent check of the fractional population model (order 1/2): product-trapezoidal rule in the variable x = s^4 with Richardson extrapolation."""
-import sys, math
+"""Independent check of the fractional population model (Table 4 of the paper, order 1/2) with NumPy and mpmath only.
+
+The solution on [0, X] is a polynomial in z = sqrt(x / X), given by its values at Chebyshev points. Both integrals of the equation are known
+in closed form for every power of z, and the sums over the powers are formed once with 120 digits. Newton iteration solves the equation, and
+the maximum is the zero of the derivative of the polynomial."""
+import json
+from pathlib import Path
 import numpy as np
-kap = float(sys.argv[1]); a, X = 0.5, float(sys.argv[2]) if len(sys.argv) > 2 else 1.6
+from mpmath import gamma, mp, mpf
+from numpy.polynomial.chebyshev import Chebyshev
+mp.dps = 120
 
 
-def solve(n):
-    x = X * (np.arange(n + 1) / n) ** 4
-    g = math.gamma(a)
-    u = np.zeros(n + 1); I = np.zeros(n + 1); f = np.zeros(n + 1)
-    u[0] = .1; f[0] = (u[0] - u[0] ** 2) / kap
-    for i in range(1, n + 1):
-        A, B = x[i] - x[:i], x[i] - x[1:i + 1]; h = x[1:i + 1] - x[:i]
-        m0 = (A ** a - B ** a) / a                             # int (x_i - t)^(a-1)
-        m1 = A * m0 - (A ** (a + 1) - B ** (a + 1)) / (a + 1)   # int (x_i - t)^(a-1) (t - x_j)
-        wl, wr = m0 - m1 / h, m1 / h
-        hist = .1 + (wl @ f[:i] + (wr[:-1] @ f[1:i] if i > 1 else 0)) / g
-        c, I0, y = wr[-1] / g, I[i - 1] + h[-1] * u[i - 1] / 2, u[i - 1]
-        for _ in range(50):
-            F = y - hist - c / kap * (y - y * y - y * (I0 + h[-1] * y / 2)); d = 1 - c / kap * (1 - 2 * y - I0 - h[-1] * y)
-            y -= F / d
-            if abs(F / d) < 1e-15: break
-        u[i] = y; I[i] = I0 + h[-1] * y / 2; f[i] = (y - y * y - y * I[i]) / kap
-    k = int(u.argmax()); s = (x / X) ** .25                  # maximum from a local quartic in s
-    p = np.polyfit(s[k - 2:k + 3] - s[k], u[k - 2:k + 3], 4); r = np.roots(np.polyder(p)); r = r[abs(r.imag) < 1e-9].real; r = r[abs(r).argmin()]
-    return np.polyval(p, r)
+def matrices(n):
+    """Integral of order 1/2 / sqrt(X) and ordinary integral / X, from the values at n Chebyshev points to the same points."""
+    t = (np.arange(n) + .5) * np.pi / n; D = 2 / n * np.cos(np.outer(np.arange(n), t)); D[0] /= 2          # Chebyshev coefficients of the values
+    T = [[1], [-1, 2]]                                                                                     # powers of z in T_k(2 z - 1), exact integers
+    for _ in range(2, n):
+        a, b = T[-1], T[-2]; c = [0] + [4 * v for v in a]
+        for i, v in enumerate(a): c[i] -= 2 * v
+        for i, v in enumerate(b): c[i] -= v
+        T.append(c)
+    g = [gamma(mpf(m) / 2 + 1) / gamma(mpf(m + 3) / 2) for m in range(n)]; h = [2 / mpf(m + 2) for m in range(n)]
+    z = [(1 + mp.cos((2 * i + 1) * mp.pi / (2 * n))) / 2 for i in range(n)]; A, B = np.empty((n, n)), np.empty((n, n))
+    for i, s in enumerate(z):
+        p = [s ** (m + 1) for m in range(n + 1)]
+        for k, c in enumerate(T):
+            A[i, k] = mp.fdot((v * g[m], p[m]) for m, v in enumerate(c)); B[i, k] = mp.fdot((v * h[m], p[m + 1]) for m, v in enumerate(c))
+    return D, A @ D, B @ D
 
 
-v = [solve(n) for n in (1000, 2000, 4000)]
-e = [(4 * v[1] - v[0]) / 3, (4 * v[2] - v[1]) / 3]
-print('kappa', kap, 'umax', ['%.10f' % t for t in v], 'extrapolated', ['%.10f' % t for t in e])
+def maximum(kap, u, op):
+    D, H, J = op; X = 3 * kap; H, J = np.sqrt(X) / kap * H, X * J                                            # the maximum lies between 1.4 kap and 2.1 kap
+    for _ in range(50):
+        F = u - .1 - H @ (u - u * u - u * (J @ u)); d = np.linalg.solve(np.eye(len(u)) - H @ (np.diag(1 - 2 * u - J @ u) - u[:, None] * J), F); u = u - d
+        if abs(d).max() < 1e-13: break
+    else: raise ArithmeticError('Newton iteration')
+    p = Chebyshev(D @ u, domain=[0, 1]); r = p.deriv().roots(); r = r[(abs(r.imag) < 1e-9) & (r.real > .1) & (r.real < 1)].real; r = r[p(r).argmax()]
+    return u, X * r ** 2, p(r)
+
+
+if __name__ == '__main__':
+    RES = Path(__file__).parents[1] / 'benchmarks' / 'results'; stored = json.loads((RES / 'population_0.5.json').read_text()); out, last = {}, {}
+    print('kappa  points  position         height            EquiQuad minus this value')
+    for n in (96, 128):
+        op, u = matrices(n), np.full(n, .3)
+        for kap in (.7, .6, .5, .4, .3, .2, .1, .05, .02, .01):
+            u, x, y = maximum(kap, u, op); q = stored[f'0.5/{kap}']; out[f'0.5/{kap}'] = dict(xmax=float(x), umax=float(y), change=[float(x - last.get(kap, (x, y))[0]), float(y - last.get(kap, (x, y))[1])]); last[kap] = x, y
+            print(f"{kap:<5}  {n:<6}  {x:.12f}   {y:.13f}   {q['xmax'] - x:8.1e}  {q['umax'] - y:8.1e}", flush=True)
+    (RES / 'population_check.json').write_text(json.dumps(out))

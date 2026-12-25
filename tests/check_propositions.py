@@ -64,3 +64,13 @@ for name, f, p0, nn in (('one peak, share 0.9995', one, .0005, [(.5, b, .9995)])
                         ('two peaks, one neuron', two, .0005, [(.5, b, .9995)]), ('two peaks, two neurons', two, .001, [(.5, b, .4995), (.75, 2 * b, .4995)])):
     r = math.asinh(min(p * pi / (math.asinh((1 - c) / e) + math.asinh(c / e)) for c, e, p in nn)); E = [error(f, N, p0, nn) for N in (40, 80, 120, 160)]
     print(f'   {name:24s} ln rho = {r:.3f}{" (assumption violated)" if name == "two peaks, one neuron" else ""}  measured between N = 40 and 120: {math.log(E[0] / E[2]) / 80:.3f}  errors', ['%.0e' % v for v in E])
+
+rng, single = np.random.default_rng(0), lambda v: error(two, 160, 1 - v[2], [(v[0], 10 ** v[1], v[2])])                # two peaks: best single neuron with 160 nodes
+start = sorted((single(v), v) for v in [(c, k, p) for c in (.4, .5, .6, .7, .75) for k in (-4, -3, -2, -1) for p in (.3, .7, .97)])[:4]; best = start[0]
+for e, v in start:
+    size = np.array([.05, .5, .2])
+    for i in range(100):
+        u = v + size * rng.standard_normal(3); u = (min(max(u[0], .01), .99), u[1], min(max(u[2], .01), .9999)); t = single(u)
+        e, v, size = (t, u, size * 1.2) if t < e else (e, v, size * .97)
+    best = min(best, (e, v))
+print(f'   two peaks, best single neuron found with N = 160: error {best[0]:.3f} with centre {best[1][0]:.4f}, width {10 ** best[1][1]:.1e}, share {best[1][2]:.3f}')

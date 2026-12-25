@@ -220,7 +220,7 @@ if __name__ == '__main__':
                 p0, s0 = trap.fit(clean, sig, p)[:2]; cov = trap.cov.tolist()      # without noise the exact values must come back
                 D, share, check = big.coverage(clean, sig, np.array([T, mu0]), s0, rng)
                 out.append(dict(T=T, mu0=mu0, fit=p.tolist(), sigma=s.tolist(), chi2=chi2, it=it, solves=solves, time=t, data=data.tolist(), model=n.tolist(), clean=clean.tolist(), excited=trap.excited(T, mu0 - trap.V)[0].tolist(),
-                                c=trap.c / trap.kT(T), cov=cov, exact=p0.tolist(), scaled=D[:300].tolist(), share=share, interpolant=check, rms=np.sqrt((D ** 2).mean(0)).tolist(), profile=float(np.abs(own - clean).max() / clean.max())))
+                                c=trap.c / trap.kT(T), cov=cov, exact=p0.tolist(), scaled=np.round(D, 5).tolist(), share=share, interpolant=check, rms=np.sqrt((D ** 2).mean(0)).tolist(), profile=float(np.abs(own - clean).max() / clean.max())))
                 print(f"T={T} mu0={mu0} c/k_T={out[-1]['c']:.4f} fit T={p[0]:.2f}+-{s[0]:.2f} mu0={p[1]:.2f}+-{s[1]:.2f} chi2={chi2:.2f} iterations={it} solves={solves} time={t:.1f}s excited {out[-1]['excited'][60] / clean[60]:.2f}"
                       f" | profile against independent solver {out[-1]['profile']:.1e} | without noise {p0[0] - T:.1e} {p0[1] - mu0:.1e} | {len(D)} samples: exact values in the 95% region {100 * share:.1f}%, scaled errors mean {D.mean(0).round(2)} rms {np.sqrt((D ** 2).mean(0)).round(3)}, interpolant against complete solution: profile {check[0]:.1e} of the peak, parameters {check[1]:.1e} standard errors", flush=True)
                 (RES / 'gas_fit.json').write_text(json.dumps(dict(z=z.tolist(), cases=out)))

@@ -3,7 +3,7 @@ import json, math, os, sys, time
 from pathlib import Path
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import numpy as np, torch
-from scipy.optimize import minimize_scalar
+from numpy.polynomial.chebyshev import Chebyshev
 from equiquad import EquilibriumNet
 torch.set_num_threads(4)
 OUT = Path(__file__).parent / 'results' / f'population_{sys.argv[1] if len(sys.argv) > 1 else "all"}.json'
@@ -31,11 +31,12 @@ for a in (1.0, 0.5) if len(sys.argv) < 2 else (float(sys.argv[1]),):
             if prev is not None: net.warm(prev)
             net.run(1e-11); T.append(time.perf_counter() - t)
         prev, t = net, float(np.median(T))
-        x = np.linspace(0, 5, 2001); y = net(x, fun=u).numpy(); i = int(y.argmax())
-        s = minimize_scalar(lambda q: -float(net(np.array([q]), fun=u)), bounds=(x[max(i - 1, 0)], x[i + 1]), method='bounded', options=dict(xatol=1e-12))
+        x = np.linspace(0, 5, 2001); y = net(x, fun=u).numpy(); m = float(x[y.argmax()])
+        r = Chebyshev.interpolate(lambda s: net(s, fun=u).numpy(), 16, domain=[.85 * m, 1.15 * m]).deriv().roots()      # position from the zero of the derivative:
+        s = float(min(r[abs(r.imag) < 1e-9].real, key=lambda v: abs(v - m))); top = float(net(np.array([s]), fun=u))   # comparing values finds only half of its digits
         c = net.error_estimate()
-        done[key] = dict(xmax=float(s.x), umax=-float(s.fun), N=net.N[0], time=t, estimate=c['estimate'], maps=net.describe(), u=y[::10].tolist())
+        done[key] = dict(xmax=s, umax=top, N=net.N[0], time=t, estimate=c['estimate'], maps=net.describe(), u=y[::10].tolist())
         ex = 1 + kap * math.log(kap / (1 + kap - .1))
         extra = f"exact {ex:.12f} err {abs(done[key]['umax'] - ex):.1e} PINNIES {REF1.get(kap)}" if a == 1 else f'PINNIES {REFH.get(kap)}'
-        print(f"a={a} kap={kap} N={net.N[0]} xmax={s.x:.9f} umax={-s.fun:.12f} {extra} est={c['estimate']:.1e} t={t:.2f}s {net.describe()}", flush=True)
+        print(f"a={a} kap={kap} N={net.N[0]} xmax={s:.12f} umax={top:.12f} {extra} est={c['estimate']:.1e} t={t:.2f}s {net.describe()}", flush=True)
         OUT.write_text(json.dumps(done))

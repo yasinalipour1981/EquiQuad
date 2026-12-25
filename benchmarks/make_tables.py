@@ -85,7 +85,8 @@ own = lambda n, k: dagger(e(min(q[k] for q in GAPS[n])))
 L = []
 for k in (.7, .6, .5, .4, .3, .2, .1, .05, .02, .01):
     a, h = p1[f'1.0/{k}'], ph[f'0.5/{k}']
-    err = abs(a['umax'] - (1 + k * math.log(k / (1 + k - 0.1))))
+    err, g = abs(a['umax'] - (1 + k * math.log(k / (1 + k - 0.1)))), load('population_check')[f'0.5/{k}']
+    assert all(f'{h[n]:.{d}f}' == f'{g[n]:.{d}f}' for n, d in (('xmax', 7), ('umax', 10)))            # all printed digits agree with tests/check_population.py
     L.append(f"{k:g} & {e(PIN[k]) if k in PIN else own(f'P{k}', 'err')} & {bold(e(max(err, 1e-16)))} & {a['time']:.2f} & {h['xmax']:.7f} & {h['umax']:.10f} & {h['time']:.2f} \\\\")
 (OUT / 'tab_population.tex').write_text('\n'.join(L) + '\n', encoding='utf-8')
 print('population: largest |du_max|', max(abs(p1[f'1.0/{k}']['umax'] - (1 + k * math.log(k / (.9 + k)))) for k in (.7, .6, .5, .4, .3, .2, .1, .05, .02, .01)), 'largest estimate alpha=.5', max(v['estimate'] for v in ph.values()))

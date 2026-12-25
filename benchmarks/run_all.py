@@ -12,7 +12,7 @@ STEPS = {
     'ablation': 'run_physics.py ablation', 'train_lieb': 'train_maps.py lieb 2', 'train_yy': 'train_maps.py yy 5', 'eval_lieb': 'eval_maps.py lieb 120', 'eval_yy': 'eval_maps.py yy 120',
     'gas_map': 'run_gas.py map', 'gas_limits': 'run_gas.py limits', 'gas_dense': 'run_gas.py dense', 'gas_fit': 'run_gas.py fit', 'gas_outside': 'run_gas.py outside',
     'classical': 'run_validate.py classical', 'states': 'run_validate.py states', 'lieb_check': 'run_validate.py lieb', 'control_check': 'run_validate.py control',
-    'gas_check': 'run_validate.py gas', 'parallel': 'run_validate.py parallel', 'adapted': 'check_adapted.py', 'slab_check': '../tests/check_slab.py'}
+    'gas_check': 'run_validate.py gas', 'parallel': 'run_validate.py parallel', 'adapted': 'check_adapted.py', 'slab_check': '../tests/check_slab.py', 'population_check': '../tests/check_population.py'}
 
 PARTIAL = 'tables', 'train_lieb', 'train_yy'      # these steps store partial results as well
 

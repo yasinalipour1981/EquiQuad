@@ -135,20 +135,23 @@ def job_control():
 
     primal: nodal values of the highest derivatives of the states and of the controls, and unknown numbers. The Hessian of the Lagrangian with
     respect to them is projected onto the null space of the Jacobian of the constraints. The inertia of the whole matrix is a second test:
-    with as many positive eigenvalues as primal variables and as many negative ones as constraints both conditions hold."""
+    with as many positive eigenvalues as primal variables and as many negative ones as constraints both conditions hold.
+    shift: relative change of the Hessian at another state. If it is zero, the problem is a quadratic program, and with cost >= 0, the smallest
+    eigenvalue of the Hessian of the cost, it is convex, so its minimum is global."""
     torch.set_num_threads(4); out = {}
     for name in ('C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7'):
         p = P[name]; d = len(p['dom']); net = p['build'](**({'N': 8} if d > 1 else {})).run(1e-11); M = net.fine()
         op = net._op(net.theta, M); w = net.lift(net.state, M); op.k = 0; v, z = net._unpack(w, M)
         dyn = net.dyn(op, [op.field(a) for a in v[:net.ny]], z[:net.ns]); eqs = dyn[0] if isinstance(dyn, tuple) else dyn
         res = max(float(e.n.abs().max()) for e in eqs) / float(v[:net.ny].abs().max())
-        op = net._op(net.theta); H = torch.func.hessian(lambda a: net._lagrangian(op, a, net.N))(net.state)
+        op = net._op(net.theta); hess = lambda w, o: torch.func.hessian(lambda a: net._lagrangian(o, a, net.N))(w); H = hess(net.state, op)
+        shift = float((hess(net.state + torch.sin(torch.arange(len(net.state), dtype=DT)), net._op(net.theta)) - H).abs().max() / H.abs().max())      # zero for linear dynamics and a quadratic cost
         W = net._weights(op).reshape(-1); D = torch.cat([W.repeat(net.nf), torch.ones(net.nz, dtype=DT)]) ** -0.5
         H = D[:, None] * (H + H.T) / 2 * D; ev = torch.linalg.eigvalsh(H); n = len(W); pos, neg = int((ev > 0).sum()), int((ev < 0).sum())
         a = torch.zeros(len(D), dtype=torch.bool); a[:net.ny * n] = True; a[net.nf * n:net.nf * n + net.ns] = True      # primal variables
         A = H[~a][:, a]; assert float(H[~a][:, ~a].abs().max()) == 0; _, sv, Vh = torch.linalg.svd(A); Z = Vh[len(sv):].T
         red = torch.linalg.eigvalsh(Z.T @ H[a][:, a] @ Z)                                                               # Hessian on the null space
-        out[name] = dict(residual=res, primal=net.ny * n + net.ns, constraints=net.nc * n + net.nm, rank=int((sv > 1e-10 * sv[0]).sum()), jacobian=[float(sv[-1]), float(sv[0])], reduced=[float(red[0]), float(red[-1])], positive=pos, negative=neg, smallest=float(ev.abs().min()), J=net.objective(), estimate=net.report()['estimate'])
+        out[name] = dict(residual=res, primal=net.ny * n + net.ns, constraints=net.nc * n + net.nm, rank=int((sv > 1e-10 * sv[0]).sum()), jacobian=[float(sv[-1]), float(sv[0])], reduced=[float(red[0]), float(red[-1])], positive=pos, negative=neg, smallest=float(ev.abs().min()), shift=shift, cost=float(torch.linalg.eigvalsh(H[a][:, a])[0]), J=net.objective(), estimate=net.report()['estimate'])
         print(name, out[name], flush=True)
     J, f = cl.delay_reference(); net = P['C4']['build']().run(1e-11); s = torch.linspace(0, 1, 101, dtype=DT); y = net(s); Y = np.array([f(float(a)) for a in s])
     ex = np.stack([1 - Y[:, 2], Y[:, 0] - Y[:, 3], -Y[:, 2], -Y[:, 3]]); out['C4'].update(J_ref=J, err=float(np.abs(y[:4].numpy() - ex).max() / np.abs(ex).max()))
