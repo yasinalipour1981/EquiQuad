@@ -14,7 +14,18 @@ def e(x, d=1):
     return f'${m}{{\\times}}10^{{{int(k)}}}$'
 
 
-ms = lambda t: f'{1e3 * t:.1f}' if t < 0.1 else (f'{1e3 * t:.0f}' if t < 0.9995 else f'{t:.1f}\\,s')
+def bold(x):
+    """The more accurate value of a comparison."""
+    return x if x in ('--', '') else '$\\boldsymbol{' + x[1:-1] + '}$' if x[0] == '$' else f'\\textbf{{{x}}}'
+
+
+def flag(x, open_):
+    """Estimates above the tolerance carry an asterisk."""
+    return x + '\\rlap{$^*$}' if open_ else x
+
+
+ms = lambda t: f'{1e3 * t:.1f}' if t < 0.00995 else f'{1e3 * t:.0f}'
+ADAPTED = 'ID2', 'S1', 'S4', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7'
 T = load('tables')
 desc = {
  'F1': '$t\\,u$', 'F2': '$(t-x)u$', 'F3': '$-x\\,\\mathrm{e}^{u}$', 'V1': '$(t-x)u$', 'V2': '$-t\\,u$ (I)', 'V3': '$-\\mathrm{e}^{x-t}u^2$ (I)', 'V4': '$u$', 'V5': '$u^2$',
@@ -27,7 +38,9 @@ rows = []
 for n, d in desc.items():
     q = T[n]
     pre = 'F: ' if n in ('F1', 'F2', 'F3', 'F4', 'ID1', 'ID2', 'ID3', 'ID4') else 'V: ' if n in ('V1', 'V2', 'V3', 'V4', 'V5', 'ID5', 'ID6', 'ID7', 'ID8') else 'VF: ' if n in ('VF1', 'VF2', 'ID9', 'ID10') else ''
-    rows.append((q['table'], pre + d, e(max(q['ref']), 1), e(max(max(q['err']), 1e-17)), e(q['estimate'] / q['size']), ms(q['time'])))
+    assert max(q['err']) < max(q['ref'])
+    rows.append((q['table'], pre + d + ('$^\\dagger$' if n in ADAPTED else ''), e(max(q['ref']), 1), bold(e(max(max(q['err']), 1e-17))),
+                 flag(e(q['estimate'] / q['size']), q['estimate'] > 1e-11 * q['size']), ms(q['time'])))
 half = [('B.1', 'B.2'), ('B.3', 'B.4', 'B.5')]
 name = {'B.1': 'Integral equations', 'B.2': 'Integro-differential equations', 'B.3': 'Systems', 'B.4': 'Several dimensions', 'B.5': 'Partial integro-differential equations'}
 def block(ts):
@@ -55,7 +68,7 @@ L = []
 for k in (.7, .6, .5, .4, .3, .2, .1, .05, .02, .01):
     a, h = p1[f'1.0/{k}'], ph[f'0.5/{k}']
     err = abs(a['umax'] - (1 + k * math.log(k / (1 + k - 0.1))))
-    L.append(f"{k:g} & {'no conv.' if k == .4 else e(PSO.get(k))} & {e(PIN.get(k))} & {e(max(err, 1e-16))} & {a['time']:.2f} & {h['xmax']:.7f} & {h['umax']:.10f} & {h['time']:.2f} \\\\")
+    L.append(f"{k:g} & {'no conv.' if k == .4 else e(PSO.get(k))} & {e(PIN.get(k))} & {bold(e(max(err, 1e-16))) if k in PIN else e(max(err, 1e-16))} & {a['time']:.2f} & {h['xmax']:.7f} & {h['umax']:.10f} & {h['time']:.2f} \\\\")
 (OUT / 'tab_population.tex').write_text('\n'.join(L) + '\n', encoding='utf-8')
 print('population: largest |du_max|', max(abs(p1[f'1.0/{k}']['umax'] - (1 + k * math.log(k / (.9 + k)))) for k in (.7, .6, .5, .4, .3, .2, .1, .05, .02, .01)), 'largest estimate alpha=.5', max(v['estimate'] for v in ph.values()))
 
@@ -66,11 +79,11 @@ for i, (n, d) in enumerate(dyn.items()):
     q = T[n]
     JP = {'C1': '0.326608', 'C2': '0.192988', 'C3': '0.000003', 'C4': '1.610533', 'C5': '0.380797', 'C6': '0.000000', 'C7': '0.000000'}[n]
     ref = q['ref']
-    L.append(f"{i + 1} & {d} & {JP} & {abs(q['J']):.10f} & {e(ref[0]) if ref else '--'} & {e(max(ref[1:])) if ref else '--'} & {e(max(q['err'])) if q['err'] else '--'} & {1e3 * q['time']:.0f} \\\\")
+    L.append(f"{i + 1} & {d} & {JP} & {bold('%.10f' % abs(q['J'])) if '%.6f' % abs(q['J']) != str(JP) else '%.10f' % abs(q['J'])} & {e(ref[0]) if ref else '--'} & {e(max(ref[1:])) if ref else '--'} & {bold(e(max(q['err']))) if q['err'] else '--'} & {1e3 * q['time']:.0f} \\\\")
 (OUT / 'tab_control.tex').write_text('\n'.join(L) + '\n', encoding='utf-8')
 
 # Lieb and Love --------------------------------------------------------------
-li = load('lieb')
+li, lc = load('lieb'), load('lieb_check')          # the errors are those at fixed lambda from run_validate.py
 
 
 def digits(x, d):
@@ -83,8 +96,9 @@ for lam in (10., 1., .1, .01, .005, .002, .001, .0005, .0002, 1e-4, 1e-5, 1e-6):
     q = li[str(lam)]
     k = round(math.log10(lam) * 1e6) / 1e6
     lt = f'$10^{{{int(k)}}}$' if k == int(k) and lam not in (10., 1.) else (f'{lam:g}' if lam >= 1 else f'${f"{lam:e}"[0]}\\times10^{{{math.floor(k)}}}$')
-    L.append(f"{lt} & {digits(q['gamma'], 6)} & {digits(q['energy'], 9)} & {q['Chat']:.5f} & {q['NJ']:.5f} & {e(q['err'])} & {e(q['estimate'])} & {q['N']} & {q['time']:.1f} & {1e3 * q['solve']:.0f} \\\\" if q['NJ'] else
-             f"{lt} & {digits(q['gamma'], 6)} & {digits(q['energy'], 9)} & {q['Chat']:.{5 if q['Chat'] < 1e4 else 3 if q['Chat'] < 1e5 else 2}f} & -- & {e(q['err'])} & {e(q['estimate'])} & {q['N']} & {q['time']:.1f} & {1e3 * q['solve']:.0f} \\\\")
+    assert abs(lc[str(lam)]['energy'] / q['energy'] - 1) < 1e-15
+    C = f"{q['Chat']:.{5 if q['Chat'] < 1e4 else 3 if q['Chat'] < 1e5 else 2}f}"; NJ = f"{q['NJ']:.5f}" if q['NJ'] else '--'
+    L.append(f"{lt} & {digits(q['gamma'], 6)} & {digits(q['energy'], 9)} & {bold(C) if q['NJ'] and C != NJ else C} & {NJ} & {e(lc[str(lam)]['err_energy'])} & {flag(e(q['estimate']), q['estimate'] > 1e-10)} & {q['N']} & {q['time']:.1f} & {1e3 * q['solve']:.0f} \\\\")
 (OUT / 'tab_lieb.tex').write_text('\n'.join(L) + '\n', encoding='utf-8')
 
 # slab and H-function --------------------------------------------------------
@@ -97,7 +111,7 @@ rows_ = [1.001, 1.01, 1.02, 1.05, 1.1, 1.2, 1.3, 1.4, 1.5, 2.0]
 for i, c in enumerate(rows_):
     q = sl[str(c)]
     r = right[i] if i < len(right) else ('', '', '')
-    L.append(f"{c:g} & {q['a']:.10f} & {SO.get(c, '--')} & {e(q['estimate'])} & " + ' & '.join(r) + ' \\\\')
+    L.append(f"{c:g} & {bold('%.10f' % q['a']) if c in SO and '%.*f' % (len(SO[c].split('.')[1]), q['a']) != SO[c] else '%.10f' % q['a']} & {SO.get(c, '--')} & {e(q['estimate'])} & " + ' & '.join(r) + ' \\\\')
 (OUT / 'tab_slab.tex').write_text('\n'.join(L) + '\n', encoding='utf-8')
 
 # limits of the Bose gas ------------------------------------------------------

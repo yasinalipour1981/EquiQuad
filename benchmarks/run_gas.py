@@ -5,6 +5,7 @@ from pathlib import Path
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(HERE, '..'), HERE]
 import numpy as np, torch
+import classical as cl
 from eval_maps import load
 from equiquad import physics as ph
 from equiquad.parametric import member
@@ -33,6 +34,11 @@ def state(mu, c, N=54, tol=1e-7, ladder=(54, 81, 121)):
 
 def _st(a):
     return state(*a)
+
+
+def _fft(a):
+    torch.set_num_threads(1)
+    return cl.yangyang_fft(*a, derivatives=False)['n']
 
 
 def dense(mu, c, n, tol=1e-13):
@@ -90,6 +96,26 @@ class Trap:
         both = lambda a: np.concatenate([a, a[-2::-1]])
         x, xT, xm = self.excited(T, mu0 - self.V[:61])
         return both(n + x) if not grad else (both(n + x), both((n / 2 - dm * u - dc * c / 2) / T + xT), both(dm / T + xm))
+
+    def independent(self, T, mu0):
+        """The same profile from the solver in classical.py, also in the dilute wings."""
+        k = self.kT(T); n = np.array(list(self.pool.map(_fft, [((mu0 - v) / T, self.c / k) for v in self.V[:61]], chunksize=4))) * k * 1e-6
+        n = n + self.excited(T, mu0 - self.V[:61])[0]
+        return np.concatenate([n, n[-2::-1]])
+
+    def coverage(self, clean, sig, p, s, rng, samples=5000, m=6):
+        """Fits to many noise samples with a Chebyshev interpolant of the profile on p +- 6 s.
+
+        Returns the fitted parameters in units of s, the share of samples whose 95% region contains p, and the error of the interpolant."""
+        ch = np.polynomial.chebyshev; t = np.cos(np.pi * (np.arange(m) + 0.5) / m); V = np.linalg.inv(ch.chebvander(t, m - 1)); D = ch.chebder(np.eye(m))
+        G = np.array([[self.profile(p[0] + 6 * s[0] * a, p[1] + 6 * s[1] * b) for b in t] for a in t]); C = np.einsum('ai,bj,ijz->abz', V, V, G)
+        ev = lambda A, B: np.einsum('na,nb,abz->nz', A, B, C, optimize=True); van = lambda x: (ch.chebvander(x, m - 1), ch.chebvander(x, m - 2) @ D)
+        x = np.array([0.37, -0.52]); (A, _), (B, _) = van(x[:1]), van(x[1:]); check = np.abs(ev(A, B)[0] - self.profile(*(p + 6 * s * x))).max() / clean.max()
+        data, X = clean + sig * rng.standard_normal((samples, len(clean))), np.zeros((samples, 2))
+        for it in range(8):
+            (A, dA), (B, dB) = van(X[:, 0]), van(X[:, 1]); J = np.stack([ev(dA, B), ev(A, dB)], 2) / sig; r = (data - ev(A, B)) / sig
+            X = np.clip(X + np.linalg.solve(np.einsum('nzi,nzj->nij', J, J), np.einsum('nzi,nz->ni', J, r)[..., None])[..., 0], -1, 1)
+        return 6 * X, float((np.einsum('nzi,ni->nz', J, X) ** 2).sum(1).__le__(5.991).mean()), float(check)
 
     def fit(self, data, sig, p, verbose=False):
         """Damped Gauss-Newton iteration for (T, mu0); a step that raises chi^2 is halved. Stops at 1% of the standard errors."""
@@ -150,11 +176,11 @@ if __name__ == '__main__':
         torch.set_num_threads(4); out = []
         for mu, c in ((1., 1.), (1., .1), (1., .01), (20., 1.), (20., .1), (20., .01)):
             net = ph.yangyang(mu, c); t0 = time.perf_counter(); net.run(1e-10); t_ind = time.perf_counter() - t0
-            ref = state(mu, c, ladder=(121,)); torch.set_num_threads(4)
+            ref = cl.yangyang_fft(mu, c)
             t0 = time.perf_counter(); s = state(mu, c, tol=1e-7); s = state(mu, c, tol=1e-7); torch.set_num_threads(4)
             T = []
             for _ in range(5): t0 = time.perf_counter(); s = state(mu, c, tol=1e-7); torch.set_num_threads(4); T.append(time.perf_counter() - t0)
-            row = dict(mu=mu, c=c, n=ref['n'], N=s['N'], err=abs(s['n'] / ref['n'] - 1), time=float(np.median(T)), t_individual=t_ind, err_individual=abs(ph.yangyang_observables(net, c)['n'] / ref['n'] - 1), est_ref=ref['est'], est=s['est'], dense=[])
+            row = dict(mu=mu, c=c, n=ref['n'], N=s['N'], err=abs(s['n'] / ref['n'] - 1), time=float(np.median(T)), t_individual=t_ind, err_individual=abs(ph.yangyang_observables(net, c)['n'] / ref['n'] - 1), est=s['est'], dense=[])
             for n in (50, 100, 200, 400, 800, 1600, 3200, 6400):
                 t0 = time.perf_counter(); d = dense(mu, c, n); t = time.perf_counter() - t0
                 row['dense'].append((n, abs(d['n'] / ref['n'] - 1), t))
@@ -162,24 +188,22 @@ if __name__ == '__main__':
             out.append(row)
             print(f"mu={mu} c={c} net N={s['N']} err={row['err']:.1e} est={s['est']:.1e} {1e3 * row['time']:.0f}ms individual {t_ind:.1f}s err={row['err_individual']:.0e} | dense", [(n, '%.0e' % e, '%.2fs' % t) for n, e, t in row['dense']], flush=True)
             (RES / 'gas_dense.json').write_text(json.dumps(out))
-    if job == 'fit':
-        with ProcessPoolExecutor(8) as pool:
-            list(pool.map(_st, [(0., 1.)] * 8))
-            trap, rng, out = Trap(pool), np.random.default_rng(7), []
+    if job == 'fit':                              # data from the independent solver, fits with predicted maps
+        with ProcessPoolExecutor(8) as pool, ProcessPoolExecutor(16) as large:
+            list(pool.map(_st, [(0., 1.)] * 8)); list(large.map(_st, [(0., 1.)] * 16))
+            trap, big, rng, out = Trap(pool), Trap(large), np.random.default_rng(7), []
             z = trap.z
             for T, mu0 in ((140., 45.), (75., 60.), (300., -30.)):
-                clean = trap.profile(T, mu0); sig = .03 * clean.max()
+                clean = big.independent(T, mu0); sig = .03 * clean.max(); own = trap.profile(T, mu0)
                 data = clean + sig * rng.standard_normal(len(z))
                 t0 = time.perf_counter(); trap.count = 0
                 p, s, chi2, n, it = trap.fit(data, sig, np.array([200., 0.])); t, solves = time.perf_counter() - t0, trap.count
                 p0, s0 = trap.fit(clean, sig, p)[:2]; cov = trap.cov.tolist()      # without noise the exact values must come back
-                D = []                                              # further noise samples: are the standard errors right?
-                for _ in range(16):
-                    q = trap.fit(clean + sig * rng.standard_normal(len(z)), sig, p0)[0]; D.append(((q - [T, mu0]) / s0).tolist())
-                out.append(dict(T=T, mu0=mu0, fit=p.tolist(), sigma=s.tolist(), chi2=chi2, it=it, solves=solves, time=t, data=data.tolist(), model=n.tolist(), clean=clean.tolist(), excited=trap.excited(T, mu0 - trap.V)[0].tolist(), c=trap.c / trap.kT(T), noiseless=(p0 - [T, mu0]).tolist(), scaled=D, cov=cov))
-                D = np.array(D)
-                print(f"T={T} mu0={mu0} c/k_T={out[-1]['c']:.4f} fit T={p[0]:.2f}+-{s[0]:.2f} mu0={p[1]:.2f}+-{s[1]:.2f} chi2={chi2:.2f} iterations={it} solves={solves} time={t:.1f}s peak density {clean.max():.1f}/um, excited states {trap.excited(T, mu0 - trap.V)[0].max():.1f}/um"
-                      f" | without noise {p0[0] - T:.1e} {p0[1] - mu0:.1e} | scaled errors mean {D.mean(0).round(2)} rms {np.sqrt((D ** 2).mean(0)).round(2)}", flush=True)
+                D, share, check = big.coverage(clean, sig, np.array([T, mu0]), s0, rng)
+                out.append(dict(T=T, mu0=mu0, fit=p.tolist(), sigma=s.tolist(), chi2=chi2, it=it, solves=solves, time=t, data=data.tolist(), model=n.tolist(), clean=clean.tolist(), excited=trap.excited(T, mu0 - trap.V)[0].tolist(),
+                                c=trap.c / trap.kT(T), cov=cov, exact=p0.tolist(), scaled=D[:300].tolist(), share=share, rms=np.sqrt((D ** 2).mean(0)).tolist(), profile=float(np.abs(own - clean).max() / clean.max())))
+                print(f"T={T} mu0={mu0} c/k_T={out[-1]['c']:.4f} fit T={p[0]:.2f}+-{s[0]:.2f} mu0={p[1]:.2f}+-{s[1]:.2f} chi2={chi2:.2f} iterations={it} solves={solves} time={t:.1f}s excited {out[-1]['excited'][60] / clean[60]:.2f}"
+                      f" | profile against independent solver {out[-1]['profile']:.1e} | without noise {p0[0] - T:.1e} {p0[1] - mu0:.1e} | {len(D)} samples: exact values in the 95% region {100 * share:.1f}%, scaled errors mean {D.mean(0).round(2)} rms {np.sqrt((D ** 2).mean(0)).round(3)}, interpolant {check:.0e}", flush=True)
                 (RES / 'gas_fit.json').write_text(json.dumps(dict(z=z.tolist(), cases=out)))
     if job == 'outside':                          # parameters outside the trained range: the estimate must notice it
         out = []

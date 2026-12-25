@@ -55,7 +55,7 @@ if '4' in want:                                   # steep front
     a = ax[1]
     for k, key in enumerate(('100.0', '10000.0', '1000000.0')):
         r = d['conv'][key]; a.plot(r['N'], r['identity'], marker='os^'[k], ms=3.5, **conv(k, True)); a.plot(r['N'], r['trained'], marker='os^'[k], ms=3.5, label=f'$k={ten(float(key))}$', **conv(k))
-        L = 2 * math.asinh(0.5 * float(key) / math.pi); n = np.geomspace(16, 300, 50); a.plot(n, 0.5 * np.exp(-math.pi / L * n), '-', color='0.6', lw=0.6, zorder=1)
+        L = 2 * math.asinh(0.5 * float(key) / math.pi); n = np.geomspace(16, 300, 50); a.plot(n, 0.5 * np.exp(-math.asinh(math.pi / L) * n), '-', color='0.6', lw=0.6, zorder=1)
         a.plot(d['N'][key], r['trained'][r['N'].index(d['N'][key])], label='Selected $N$' if k == 2 else None, zorder=5, **STAR)
     a.plot(600, 2.51e-3, label='PINNIES, $k=10^2$', **OTHER)
     numbers(a, 'x', [16, 32, 64, 128, 256, 512]); a.set_xlim(14, 800); decades(a, 'y', -16, 9, 4, -16); a.set(xlabel='State nodes: $N$', ylabel='Relative error: $e_2$'); a.legend(loc='upper right', ncol=2); tag(a, 'b', 0.03, 0.1)
@@ -98,6 +98,7 @@ if '7' in want:                                   # error against computing time
             h = np.array([[q[2], q[3]] for q in json.loads(Path(f).read_text())['hist']]); e = np.minimum.accumulate(np.nan_to_num(h[:, 1], nan=9e9)); i = np.searchsorted(h[:, 0], T, side='right') - 1
             runs.append(np.where(i >= 0, e[np.maximum(i, 0)], np.inf)); end = max(end, h[np.isfinite(e), 0].max())
         b = np.min(runs, 0); m = np.isfinite(b) & (T <= 1.15 * end); a.plot(T[m], b[m], label=f'PINNIES, best of {len(runs)} runs', **OTHER)
+        c = np.median(runs, 0); m = np.isfinite(c) & (T <= 1.15 * end); a.plot(T[m], c[m], ':', color=COL[1], lw=1.0, label='PINNIES, median'); print(p, 'final PINNIES error: best %.1e, median %.1e' % (b[-1], c[-1]))
         w = work[p]; a.plot([q['time'] for q in w], [max(q['err'], 1e-16) for q in w], marker='o', ms=3.5, label='EquiQuad', **conv(0)); a.plot(own[p]['time'], max(own[p]['err'], 1e-16), label='EquiQuad, tolerance $10^{-11}$', zorder=5, **STAR)
         decades(a, 'x', -3, 2.3); decades(a, 'y', -17, 9, 4, -16); a.set(xlabel='Time: $t[s]$', ylabel='Relative error: $e_2$'); a.legend(loc='upper right', title=name, title_fontsize=7.5); tag(a, t)
     save(fig, 'fig7_time')
@@ -108,11 +109,11 @@ if '8' in want:                                   # ablation and quality of the 
         a.plot(L, [max(r[key], 1e-16) for r in d], marker=['o', 's', 'x', '^', 'D'][k], ms=4, label=lab, **conv([1, 3, 4, 2, 0][k], k < 2))
     a.plot(L, [max(r['by hand'], 1e-16) for r in d], '+', color='k', ms=5.5, label='Both, set by hand')
     decades(a, 'x', -6.2, 0.2, 1); decades(a, 'y', -17, 9, 4, -16); a.invert_xaxis(); a.set(xlabel=r'Kernel width: $\lambda$', ylabel='Relative error: $e_C$'); a.legend(loc='upper center', ncol=2, fontsize=6.8); tag(a, 'a', 0.9, 0.1)
-    a = ax[1]; t = load('tables'); li = load('lieb'); z = np.array([1e-17, 1e-7]); a.fill_between(z, 1e-18, z, **REGION); a.text(3e-11, 3e-15, 'Estimate\nbelow error', fontsize=7.5, ha='center')
+    a = ax[1]; t = load('states') | dict(C4=load('control_check')['C4'] | dict(table='6')); z = np.array([1e-17, 1e-7]); a.fill_between(z, 1e-18, z, **REGION); a.text(3e-11, 3e-15, 'Estimate\nbelow error', fontsize=7.5, ha='center')
     for k, (sel, lab) in enumerate((('B', 'Tables B.1 to B.5'), ('Fig. 5', 'Steep front'), ('6', 'Optimal control'))):
-        r = [q for q in t.values() if q['table'].startswith(sel) and q['err']]; a.plot([max(max(q['err']), 1e-17) for q in r], [q['estimate'] / q['size'] for q in r], 'os^'[k], color=COL[[0, 1, 2][k]], label=lab, ms=3.8, mec='k', mew=0.4)
-    a.plot([max(q['err'], 1e-17) for q in li.values()], [q['estimate'] for q in li.values()], 'D', color=COL[3], ms=3.8, mec='k', mew=0.4, label='Lieb equation')
-    decades(a, 'x', -16.5, -8, 2, -16); decades(a, 'y', -16.5, -1, 4, -16); a.set(xlabel='Relative error: $e_2$', ylabel=r'Estimate: $\eta/\|w\|_\infty$'); a.legend(loc='upper right'); tag(a, 'b'); save(fig, 'fig8_ablation')
+        r = [q for q in t.values() if q['table'].startswith(sel)]; a.plot([q['err'] for q in r], [q['estimate'] for q in r], 'os^'[k], color=COL[[0, 1, 2][k]], label=lab, ms=3.8, mec='k', mew=0.4)
+    r = load('lieb_check').values(); a.plot([q['err'] for q in r], [q['estimate'] for q in r], 'D', color=COL[3], ms=3.8, mec='k', mew=0.4, label='Lieb equation')
+    decades(a, 'x', -16.5, -8, 2, -16); decades(a, 'y', -16.5, -1, 4, -16); a.set(xlabel=r'Error of the state: $\|w-w^{*}\|_\infty/\|w\|_\infty$', ylabel=r'Estimate: $\eta/\|w\|_\infty$'); a.legend(loc='upper right'); tag(a, 'b'); save(fig, 'fig8_ablation')
 
 if '9' in want:                                   # Bose gas over the parameter plane
     d = load('gas_map'); X, Y = np.meshgrid(np.log10(d['c']), np.arcsinh(d['mu'])); g2 = np.array(d['g2'])
@@ -123,14 +124,15 @@ if '9' in want:                                   # Bose gas over the parameter 
     a = fig.add_axes([0.605, 0.165, 0.38, 0.80]); a.tick_params(which='both', labelsize=7.5, labelfontfamily='DejaVu Sans'); r = [q for q in load('gas_dense') if q['mu'] == 20.0]; x = [q['c'] for q in r]
     for k, (y, lab) in enumerate((([q['dense'][-1][2] for q in r], 'Shared Gauss nodes'), ([q['t_individual'] for q in r], 'EquiQuad, maps trained'), ([q['time'] for q in r], 'EquiQuad, maps predicted'))):
         a.plot(x, y, marker='s^o'[k], label=lab, **conv([1, 2, 0][k]))
-    decades(a, 'x', -2.15, 0.15); decades(a, 'y', -2, 3); a.invert_xaxis(); a.set(xlabel='Kernel width: $c/k_T$', ylabel='Time per state: $t[s]$'); a.legend(loc='upper left'); tag(a, 'b', 0.03, 0.1); save(fig, 'fig9_gas')
+    f = [q for q in load('classical')['gas'] if q['mu'] == 20.0]; a.plot([q['c'] for q in f], [q['time'] for q in f], marker='D', label='Uniform grid with FFT', **conv(3))
+    decades(a, 'x', -2.15, 0.15); decades(a, 'y', -3.3, 3); a.invert_xaxis(); a.set(xlabel='Kernel width: $c/k_T$', ylabel='Time per state: $t[s]$'); a.legend(loc='upper left'); tag(a, 'b', 0.92, 0.11); save(fig, 'fig9_gas')
 
 if '10' in want:                                  # thermometry
     d = load('gas_fit'); z = np.array(d['z']); fig, ax = panels(2)
     for a, r, t in zip(ax.flat, d['cases'], 'abc'):
         s = r['sigma']; a.plot(z, r['data'], '.', ms=2.8, color=COL[0], label='Data with noise'); a.plot(z, r['model'], label='EquiQuad fit', **EST); a.plot(z, r['clean'], label='Exact profile', **EXACT); a.plot(z, r['excited'], label='Excited states', **conv(2)); tag(a, t)
         a.set(xlabel=r'Position: $z[\mu m]$', ylabel=r'Density: $n(z)[\mu m^{-1}]$', xlim=(-150, 150)); a.set_ylim(top=1.6 * max(r['clean'])); a.legend(loc='upper right')
-        a.text(0.10, 0.955, f"$T={r['T']:g}\\ nK$\n$\\mu_0={r['mu0']:g}\\ nK$\nFit: ${r['fit'][0]:.1f}\\pm{s[0]:.1f}$\n       ${r['fit'][1]:.1f}\\pm{s[1]:.1f}$", transform=a.transAxes, va='top', fontsize=7)
+        a.text(0.10, 0.955, f"$T={r['T']:g}\\ nK$\n$\\mu_0/k_B={r['mu0']:g}\\ nK$\nFit: ${r['fit'][0]:.1f}\\pm{s[0]:.1f}$\n       ${r['fit'][1]:.1f}\\pm{s[1]:.1f}$", transform=a.transAxes, va='top', fontsize=7)
     a = ax[1, 1]; r = d['cases'][0]; s = np.sqrt(np.diag(r['cov'])); L = np.linalg.cholesky(np.array(r['cov'])) * math.sqrt(5.991); ph = np.linspace(0, 2 * np.pi, 200); e = L @ np.stack([np.cos(ph), np.sin(ph)])
-    a.fill(r['T'] + e[0], r['mu0'] + e[1], label='95% region', **REGION); D = np.array(r['scaled']) * s; a.plot(r['T'] + D[:, 0], r['mu0'] + D[:, 1], 'o', color=COL[0], mec='k', mew=0.4, ms=3.8, label='Fits to 16 noise samples'); a.plot(r['T'], r['mu0'], label='Exact parameters', **STAR)
-    a.set(xlabel='Temperature: $T[nK]$', ylabel=r'Chemical potential: $\mu_0[nK]$', ylim=(44.1, 46.5)); a.legend(loc='upper right'); tag(a, 'd'); save(fig, 'fig10_thermometry')
+    a.fill(r['T'] + e[0], r['mu0'] + e[1], label='95% region', **REGION); D = np.array(r['scaled']) * s; a.plot(r['T'] + D[:, 0], r['mu0'] + D[:, 1], 'o', color=COL[0], mec='none', ms=1.8, zorder=1.5, label=f'Fits to {len(D)} noise samples'); a.plot(r['T'], r['mu0'], label='Exact parameters', **STAR)
+    a.set(xlabel='Temperature: $T[nK]$', ylabel=r'Chemical potential: $\mu_0/k_B[nK]$', ylim=(43.9, 46.7)); a.legend(loc='upper right'); tag(a, 'd'); save(fig, 'fig10_thermometry')

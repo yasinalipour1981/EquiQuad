@@ -3,7 +3,8 @@
 Every entry: name -> (table, build(), outputs, exact solutions, printed relative L2 errors, printed optimum).
 kap u^(v) = S + int K zeta(u); the unknown of the network is the highest derivative of u.
 
-Nine equations are marked "Printed": there the printed form does not have the printed solution, and the form that has it is used."""
+Nine equations are marked "Printed": there the printed form does not have the printed solution, and the form that has it is used.
+ADAPTED.md lists both forms with the residual of the printed solution."""
 import math
 import os
 import sys

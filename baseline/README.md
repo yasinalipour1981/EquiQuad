@@ -15,6 +15,7 @@ To repeat the runs:
 | `run_pinnies.py` | training runs with multilayer perceptrons and Kolmogorov-Arnold networks, 32 or 64 bit; `jobs.txt` lists all runs |
 | `retime.py` | runs of Fig. 7, four at a time |
 | `run_pinnies_2d.py` | the two-dimensional examples of the released notebook, 32 or 64 bit, stored on a grid for Fig. 3; `run_surfaces.sh` starts all of them |
+| `run_adapted.py` | three runs for each of the nine adapted equations (`../benchmarks/ADAPTED.md`), output in `results/adapted.json` |
 | `step_time.py` | time of one L-BFGS step against the number of nodes, for Fig. 2(c) |
 | `step_time_gpu.py` | the same step with two or four processor threads and on a graphics card, output in `step_time_gpu.txt` |
 | `step_time_parallel.py` | the same step in one process and in four processes at the same time, output in `step_time_parallel.txt` |
