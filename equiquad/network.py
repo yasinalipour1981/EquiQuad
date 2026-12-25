@@ -32,6 +32,7 @@ class EquilibriumNet:
         self.nsrc = len(sources)
         self.state, self.w0, self._tab = None, None, {}
         self.stats = dict(solves=0, newton=0, grads=0)
+        self.history, self.status = [], None
 
     @property
     def map(self):
@@ -339,8 +340,10 @@ class EquilibriumNet:
         """Solve and read the error estimate; train or grow the maps and refine N until it is below tol.
 
         Stops early when the residual has reached rounding level or two refinements bring no gain;
-        the solution with the smallest estimate is kept. After warm(other) the run starts from the maps of other."""
-        best, idle, trained = None, 0, 0
+        the solution with the smallest estimate is kept. After warm(other) the run starts from the maps of other.
+        The attribute status then says why the run ended ('tolerance', 'rounding', 'stagnation', or 'node limit'),
+        and history lists N, Q, Newton steps, residual, and estimate of every pass; report() collects both."""
+        best, idle, trained, self.history, self.tol = None, 0, 0, [], tol
         max_N = max_N or (128 if self.nsrc else 288)
         if self.nsrc:
             self.fit_sources(scan=self.w0 is None)
@@ -369,15 +372,26 @@ class EquilibriumNet:
                     c, snap = c1, snap1
                 self._restore(snap)
             idle = 0 if best is None or c['relative'] < 0.3 * best[0]['relative'] or c['relative'] > 1e-5 else idle + 1
+            self.history.append(dict(N=self.N, Q=self.Q + self.N[0] // 2 if self.nsrc else None, newton=self.stats['newton'],
+                                     residual=c['residual'] / c['size'], estimate=c['relative'], maps=self.describe()))
             if best is None or c['relative'] < best[0]['relative']:
                 best = c, snap
-            if c['relative'] <= tol or c['residual'] <= 5e-14 * c['size'] or idle >= 2 or 1.5 * max(self.N) > (max_N if self.d == 1 else 30):
+            limit = 1.5 * max(self.N) > (max_N if self.d == 1 else 30)
+            self.status = 'tolerance' if c['relative'] <= tol else 'rounding' if c['residual'] <= 5e-14 * c['size'] else \
+                'stagnation' if idle >= 2 else 'node limit' if limit else None
+            if self.status:
                 break
             self.N = tuple(int(n * 1.5) if n > 11 else n + 4 for n in self.N)
             self._tab.pop('eye', None)
         self._restore(best[1])
         self._tab.pop('eye', None)
         return self.finalize()
+
+    def report(self):
+        """Why the last run ended, whether the tolerance was reached, and the numbers of the returned solution."""
+        c = self.error_estimate()
+        return dict(status=self.status, converged=c['estimate'] <= self.tol * c['size'], tolerance=self.tol, estimate=c['estimate'] / c['size'],
+                    residual=c['residual'] / c['size'], N=self.N, Q=self.Q + self.N[0] // 2 if self.nsrc else None, **self.stats)
 
     def warm(self, other):
         """Take maps, N and the starting state from the solution of a neighbouring problem."""

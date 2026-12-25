@@ -100,6 +100,22 @@ class Equations(unittest.TestCase):
         self.assertAlmostEqual(float(net.z[0]), 3.0, places=11)
 
 
+class Report(unittest.TestCase):
+    peak = staticmethod(lambda o, v, z: v[0] - 1 - 0.5 * o.fredholm(lambda x, t, d: 1e-3 / math.pi / (1e-6 + d ** 2), v[0], source=0))
+
+    def test_status_when_the_tolerance_is_reached(self):
+        net = EquilibriumNet((0, 1), self.peak, sources=[(1.0, 1.0)]).run(1e-8)
+        q = net.report()
+        self.assertEqual((q['status'], q['converged']), ('tolerance', True))
+        self.assertLessEqual(q['estimate'], 1e-8)
+        self.assertEqual(net.history[-1]['N'], net.N)
+
+    def test_status_when_the_nodes_run_out(self):
+        q = EquilibriumNet((0, 1), self.peak, sources=[(1.0, 1.0)]).run(1e-12, max_N=24).report()
+        self.assertEqual((q['status'], q['converged']), ('node limit', False))
+        self.assertGreater(q['estimate'], 1e-12)
+
+
 class Physics(unittest.TestCase):
     def test_lieb_energy(self):
         lam = 0.1
@@ -110,6 +126,10 @@ class Physics(unittest.TestCase):
         self.assertLess(abs(ph.lieb_observables(net, lam)['energy'] / ref - 1), 1e-11)
         self.assertLess(net.error_estimate()['estimate'], 1e-9)
 
+    def test_capacitance_at_unit_distance(self):
+        net = ph.lieb(1.0).run(1e-12)
+        self.assertAlmostEqual(math.pi * ph.lieb_observables(net, 1.0)['capacitance'], 1.820784982833, places=11)
+
     def test_yang_yang_density(self):
         net = ph.yangyang(1.0, 1.0, N=54)
         net.fit_sources()
@@ -117,6 +137,17 @@ class Physics(unittest.TestCase):
         p, n = dense_yang_yang(1.0, 1.0, 120)
         self.assertLess(abs(q['p'] / p - 1), 1e-13)
         self.assertLess(abs(q['n'] / n - 1), 1e-13)
+
+    def test_yang_yang_derivatives(self):
+        # differences of the pressure and the density against the derivatives returned by the package
+        mu, c, d = 5.0, 0.5, 1e-3
+        net = ph.yangyang(mu, c, N=54).run(1e-11)
+        q = ph.yangyang_observables(net, c)
+        P = lambda m, g: np.array(dense_yang_yang(m, g, 400))
+        dm = (8 * (P(mu + d, c) - P(mu - d, c)) - P(mu + 2 * d, c) + P(mu - 2 * d, c)) / (12 * d)
+        dc = (8 * (P(mu, c + d) - P(mu, c - d)) - P(mu, c + 2 * d) + P(mu, c - 2 * d)) / (12 * d)
+        for a, b in ((q['n'], dm[0]), (q['n_mu'], dm[1]), (q['pc'], dc[0]), (q['n_c'], dc[1])):
+            self.assertLess(abs(a / b - 1), 1e-8)
 
     def test_h_function(self):
         net = ph.h_function(1.0).run(1e-12)

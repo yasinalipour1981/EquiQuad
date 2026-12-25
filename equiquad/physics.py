@@ -3,6 +3,7 @@ import math
 import torch
 from torch.nn.functional import softplus
 from .network import EquilibriumNet
+from .quadrature import DT
 from .special import expint1
 
 pi = math.pi
@@ -23,28 +24,39 @@ def lieb_observables(net, lam):
     return dict(gamma=lam / I0, energy=I2 / I0 ** 3, capacitance=I0)
 
 
+def _lorentz(c):
+    """Kernel of the Yang-Yang equation for even functions on k >= 0."""
+    return lambda k, q, d: c / pi * (1 / (c ** 2 + d ** 2) + 1 / (c ** 2 + (k + q) ** 2))
+
+
 def yangyang(mu, c, N=24, **kw):
     """Yang-Yang equation for the dressed energy at temperature 1 (units hbar = 2m = k_B = 1), k >= 0."""
-    K = math.sqrt(2 * max(mu, 0.0) + 45)
-    ker = lambda k, q, d: c / pi * (1 / (c ** 2 + d ** 2) + 1 / (c ** 2 + (k + q) ** 2))
+    K, ker = math.sqrt(2 * max(mu, 0.0) + 45), _lorentz(c)
     res = lambda o, v, z: v[0] - o.x ** 2 + mu + o.fredholm(ker, softplus(-v[0]), source=0)
     kw.setdefault('sources', [(1.0, 3 * c)])
     return EquilibriumNet((0, K), res, N=N, guess=lambda o: ([o.x.n ** 2 - mu], []), **kw)
 
 
-def yangyang_observables(net, c):
-    """Pressure p, density n = dp/dmu, dp/dc, local pair correlation g2 = -(dp/dc) / n^2, and the derivatives of n."""
-    op = net._op(net.theta)
-    e = op.field(net.state)
-    f = torch.sigmoid(-e.n)
-    dk = lambda k, q, d: (1 / (c ** 2 + d ** 2) + 1 / (c ** 2 + (k + q) ** 2)) / pi \
-        - 2 * c ** 2 / pi * (1 / (c ** 2 + d ** 2) ** 2 + 1 / (c ** 2 + (k + q) ** 2) ** 2)
-    rhs = torch.stack([torch.ones_like(e.n), op.fredholm(dk, softplus(-e), source=0).n], 1)
-    a, b = torch.linalg.solve(net.jacobian(), rhs).T             # -d e / d mu and -d e / d c
-    total = lambda g: float((op.weights * g).sum()) / pi
-    p, n, pc = total(softplus(-e.n)), total(f * a), total(f * b)
-    df = f * (1 - f) * a ** 2
-    return dict(p=p, n=n, pc=pc, g2=-pc / n ** 2, n_mu=total(df * a), n_c=total(df * b + f * a * op.fredholm(dk, op.field(f * a), source=0).n))
+def yangyang_observables(net, c, factor=2):
+    """Pressure p, density n = dp/dmu, dp/dc, local pair correlation g2 = -(dp/dc) / n^2, and the derivatives of n.
+
+    The Fermi function in these integrals is steeper than the dressed energy, so they use factor * N nodes
+    on which the energy is interpolated."""
+    M = (factor * net.N[0],)
+    with torch.no_grad():
+        op = net._op(net.theta, M)
+        e = op.field(net.lift(net.state, M))
+        L, f = softplus(-e), torch.sigmoid(-e.n)
+        op.fredholm(_lorentz(c), L, source=0)
+        W = op.store[0][0]
+        dk = lambda k, q, d: (1 / (c ** 2 + d ** 2) + 1 / (c ** 2 + (k + q) ** 2)) / pi \
+            - 2 * c ** 2 / pi * (1 / (c ** 2 + d ** 2) ** 2 + 1 / (c ** 2 + (k + q) ** 2) ** 2)
+        rhs = torch.stack([torch.ones_like(f), op.fredholm(dk, L, source=0).n], 1)
+        a, b = torch.linalg.solve(torch.eye(len(f), dtype=DT) - W * f, rhs).T       # -d e / d mu and -d e / d c
+        total = lambda g: float((op.weights * g).sum()) / pi
+        p, n, pc = total(L.n), total(f * a), total(f * b)
+        df = f * (1 - f) * a ** 2
+        return dict(p=p, n=n, pc=pc, g2=-pc / n ** 2, n_mu=total(df * a), n_c=total(df * b + f * a * (op.store[1][0] @ (f * a))))
 
 
 def slab(a, N=24, **kw):

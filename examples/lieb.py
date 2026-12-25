@@ -20,7 +20,7 @@ def equation(op, v, z):
 
 net = EquilibriumNet((0, 1), equation, sources=[(1.0, 1.0)])
 net.run(tol=1e-10)
-print(net([0.0, 1.0]), net.error_estimate())
+print(net([0.0, 1.0]), net.report())
 
 op = net.operators
 mass = 2*float(op.total(op.field(net.state)))
