@@ -10,10 +10,15 @@ integro-differential equations in physics* by Y. Alipour, R. Pourgholi, and M. M
 
 ## Installation
 
-Python 3.10 or later is required. A GPU is not needed.
+Python 3.10 or later is required. A GPU is not needed. In a fresh environment:
 
+    python -m venv env
+    env\Scripts\activate         # Windows; on Linux and macOS: source env/bin/activate
     pip install .                # the solver: torch, numpy, scipy
     pip install ".[benchmarks]"  # also matplotlib and mpmath, for the benchmarks and figures of the paper
+
+The stored results were computed with Python 3.10.11, PyTorch 2.11.0, NumPy 2.2.6, SciPy 1.15.3, Matplotlib 3.10.9, and mpmath 1.3.0
+under Windows 11 on an Intel Core i9-14900K.
 
 ## Quick start
 
@@ -32,6 +37,19 @@ An equation is a Python function of the operators `op`, the unknown functions `v
     net = EquilibriumNet((0, 1), equation)
     net.run(tol=1e-11)
     print(net([0.0, 0.5, 1.0]), net.error_estimate())
+
+`net.report()` says how the run ended. Its entry `converged` is true if the relative estimate is below the tolerance, and `status` is one of
+
+| `status` | Meaning |
+|---|---|
+| `tolerance` | the estimate is below `tol` |
+| `rounding` | the residual is at rounding level, although the estimate is still above `tol` |
+| `stagnation` | two refinements in a row brought no gain |
+| `node limit` | the largest number of nodes was reached (`max_N`) |
+
+`net.history` lists N, Q, Newton steps, residual, estimate, and maps for every pass. The estimate is the product of the residual on independent
+nodes and the norm of the inverse linearised operator. It refers to the unknown state, that is, to the highest derivative, and it is not a
+strict bound.
 
 | Operator | Meaning |
 |---|---|
@@ -84,13 +102,14 @@ equation and is used for optimal control and for inverse problems, without train
 |---|---|
 | `equiquad/` | the package: node maps, operators, equilibrium network, physical models, conditioning network |
 | `examples/` | the example of the paper with its output |
-| `tests/` | unit tests, and two independent checks written without the package |
+| `tests/` | unit tests, two independent checks written without the package, and a numerical check of the propositions |
 | `benchmarks/` | all computations of the paper, stored results, tables, and figures |
 | `baseline/` | scripts that run the released PINNIES package for the comparison of computing times |
 
 ## Tests
 
-    python -m unittest discover tests       # about 10 s
+    python -m unittest discover tests       # about 15 s
+    python tests/check_propositions.py      # bounds and rates of the three propositions
     python tests/check_slab.py              # Galerkin method for the critical slab
     python tests/check_population.py 0.5    # product trapezoidal rule for the fractional population model
 
@@ -99,12 +118,27 @@ equation and is used for optimal control and for inverse problems, without train
     cd benchmarks
     python make_tables.py                   # rows of the tables from the stored results, written to benchmarks/output
     python figures.py; python fig_schematic.py
-    python run_all.py --force               # computes all results again, about 30 min on a desktop processor
+    python run_all.py --force               # computes all results again, about 35 min on a desktop processor
 
 The package contains the stored results of all steps in `results/`. `run_all.py` marks every finished step there, so an interrupted run
 continues where it stopped when it is started without `--force`. `python run_all.py --force lieb slab` repeats single steps. The names
-of the steps are listed in the file. The printed forms of nine equations of the reference paper were adapted to their printed solutions;
-they are marked in `benchmarks/problems.py`.
+of the steps are listed in the file. Computing times in the stored results depend on the computer; errors change only at rounding level.
+
+* Nine equations of the reference paper were adapted to their printed solutions. `benchmarks/ADAPTED.md` lists both forms with the residual
+  of the printed solution and the errors of the reference package on the adapted form.
+* `benchmarks/classical.py` contains the solvers used for comparison and for references: product integration for the Lieb equation, bisected
+  Gauss panels for the steep front, and a uniform grid with FFT for the Yang-Yang equation. They do not use the package.
+* `benchmarks/run_validate.py` compares the results with these solvers: errors of the state against the estimate, the Lieb equation at fixed
+  kernel width, the optimality conditions of the control problems, and 1000 random states of the Bose gas.
+
+### Conditioning networks
+
+`results/maps_lieb.pt` and `results/maps_yy.pt` hold the trained networks, and `results/members_*.json` their training data, one row per member:
+`[[parameters], [centre, width, logit of the neuron, log of the source width]]`. The features are `log10(lam)` for the Lieb family and
+`arsinh(mu)`, `log10(c)`, and `sqrt(m/(2m + 45))` with `m = max(mu, 0)` for the Yang-Yang family. They are scaled to [-1, 1] with the limits in
+`train_maps.py`, which also contains the ranges and the sampling; all random numbers start from fixed seeds. `eval_maps.py` scores the
+networks on new members, and `equiquad/parametric.py` contains the network and its training.
+
 Tables and figures go to the folder given by the environment variable `EQUIQUAD_OUT`, if it is set.
 The scripts in `baseline/` need the PINNIES package of its authors in the folder `baseline/pinnies_upstream`; see `baseline/README.md`.
 
